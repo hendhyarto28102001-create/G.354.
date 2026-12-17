@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G354 - Sistem Absensi Peserta</title>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- File CSS Terpisah -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Library HTML5 QR Code Scanner -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <!-- Library QR Code Generator -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+    <!-- Notifikasi Toast -->
+    <div id="toast-container"></div>
+
+    <!-- Modal Konfirmasi Hapus -->
+    <div id="confirm-modal" class="modal-overlay hidden">
+        <div class="modal-content fade-in">
+            <div style="width: 3rem; height: 3rem; border-radius: 9999px; background-color: #ffe4e6; color: #e11d48; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
+                <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.25rem;"></i>
+            </div>
+            <h3 style="font-size: 1.125rem; font-weight: 700; color: #0f172a; margin-bottom: 0.5rem;">Konfirmasi Hapus</h3>
+            <p style="font-size: 0.875rem; color: #475569; margin-bottom: 1.5rem;">
+                Apakah Anda yakin ingin menghapus semua data absensi? Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div style="display: flex; gap: 0.75rem;">
+                <button type="button" onclick="closeConfirmModal()" class="btn btn-secondary" style="flex: 1;">
+                    Batal
+                </button>
+                <button type="button" id="modal-confirm-btn" class="btn btn-danger" style="flex: 1;">
+                    Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header & Navigasi -->
+    <header>
+        <div class="header-container">
+            <div class="brand">
+                <div class="brand-icon">
+                    <i class="fa-solid fa-qrcode"></i>
+                </div>
+                <div>
+                    <h1 class="brand-title">
+                        G354
+                        <span class="brand-badge">Portal Resmi</span>
+                    </h1>
+                    <p class="brand-subtitle">Sistem Absensi Peserta Organisasi</p>
+                </div>
+            </div>
+
+            <nav>
+                <button type="button" onclick="switchTab('peserta')" id="tab-btn-peserta" class="tab-btn active">
+                    <i class="fa-solid fa-camera"></i>
+                    <span>Scan & Absen</span>
+                </button>
+                <button type="button" onclick="switchTab('admin')" id="tab-btn-admin" class="tab-btn">
+                    <i class="fa-solid fa-user-shield"></i>
+                    <span>Panel Admin & QR</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main>
+
+        <!-- ========================================== -->
+        <!-- TAB 1: SCAN & ABSEN (ALUR PESERTA)         -->
+        <!-- ========================================== -->
+        <section id="view-peserta" class="fade-in">
+
+            <!-- Stepper -->
+            <div class="stepper-card">
+                <div class="stepper">
+                    <div class="step-item active" id="step-ind-1">
+                        <div class="step-circle">1</div>
+                        <span class="step-label">Scan QR</span>
+                    </div>
+                    <div class="step-line" id="step-line-1"></div>
+                    <div class="step-item" id="step-ind-2">
+                        <div class="step-circle">2</div>
+                        <span class="step-label">Konfirmasi</span>
+                    </div>
+                    <div class="step-line" id="step-line-2"></div>
+                    <div class="step-item" id="step-ind-3">
+                        <div class="step-circle">3</div>
+                        <span class="step-label">Selesai</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LANGKAH 1: PEMINDAI QR CODE -->
+            <div id="peserta-step-1" class="card fade-in">
+                <div class="card-header">
+                    <span style="width: 2.25rem; height: 2.25rem; border-radius: 0.75rem; background: #e0e7ff; color: #4338ca; display: flex; align-items: center; justify-content: center;">
+                        <i class="fa-solid fa-expand"></i>
+                    </span>
+                    <div>
+                        <h2 style="font-size: 1.1rem; font-weight: 700; color: #0f172a;">Wajib Scan Barcode / QR Code</h2>
+                        <p style="font-size: 0.8rem; color: #64748b;">Arahkan kamera ke QR Code lokasi G354 untuk membuka form absensi.</p>
+                    </div>
+                </div>
+
+                <div class="card-body" style="display: flex; flex-direction: column; align-items: center;">
+                    <div class="scanner-box">
+                        <div id="reader">
+                            <div id="camera-placeholder" style="padding: 1.5rem;">
+                                <i class="fa-solid fa-camera" style="font-size: 2rem; margin-bottom: 0.5rem; display: block;"></i>
+                                <p>Kamera belum aktif. Klik tombol di bawah untuk mulai memindai.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 0.75rem; width: 100%; max-width: 24rem;">
+                        <button type="button" id="btn-start-scan" onclick="startScanner()" class="btn btn-primary" style="flex: 1;">
+                            <i class="fa-solid fa-video"></i>
+                            <span>Buka Kamera Scan</span>
+                        </button>
+                        <button type="button" id="btn-stop-scan" onclick="stopScanner()" class="btn btn-danger hidden" style="flex: 1;">
+                            <i class="fa-solid fa-stop"></i>
+                            <span>Matikan Kamera</span>
+                        </button>
+                    </div>
+
+                    <div style="display: flex; align-items: center; width: 100%; max-width: 24rem; margin: 1.25rem 0;">
+                        <div style="flex: 1; height: 1px; background-color: #e2e8f0;"></div>
+                        <span style="padding: 0 1rem; font-size: 0.75rem; color: #94a3b8; font-weight: 600;">ATAU</span>
+                        <div style="flex: 1; height: 1px; background-color: #e2e8f0;"></div>
+                    </div>
+
+                    <div style="width: 100%; max-width: 24rem; text-align: center;">
+                        <button type="button" onclick="simulateScan()" class="btn btn-secondary" style="width: 100%; margin-bottom: 0.5rem;">
+                            <i class="fa-solid fa-bolt" style="color: #d97706;"></i>
+                            <span>Simulasi Scan Berhasil (Uji Coba)</span>
+                        </button>
+                        <p style="font-size: 0.7rem; color: #94a3b8;">
+                            Kode QR valid untuk pengujian:
+                            <code id="hint-qr-code" style="background: #f1f5f9; padding: 0.1rem 0.4rem; border-radius: 0.25rem; color: #4f46e5; font-family: monospace;">G354-HADIR-2026</code>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LANGKAH 2: FORM KONFIRMASI ABSENSI -->
+            <div id="peserta-step-2" class="card hidden fade-in">
+                <div class="card-header" style="background-color: #ecfdf5;">
+                    <span style="width: 2.25rem; height: 2.25rem; border-radius: 0.75rem; background: #d1fae5; color: #047857; display: flex; align-items: center; justify-content: center;">
+                        <i class="fa-solid fa-check-double"></i>
+                    </span>
+                    <div>
+                        <h2 style="font-size: 1.1rem; font-weight: 700; color: #0f172a;">QR Terverifikasi! Isi Data Diri</h2>
+                        <p style="font-size: 0.8rem; color: #047857;">Token lokasi: <strong id="verified-token" style="font-family: monospace;">-</strong></p>
+                    </div>
+                </div>
+
+                <form id="absen-form" onsubmit="submitAbsensi(event)" class="card-body">
+                    <div class="form-group">
+                        <label class="form-label" for="input-nama">Nama Lengkap <span style="color: #e11d48;">*</span></label>
+                        <input type="text" id="input-nama" class="form-input" required placeholder="Contoh: Budi Santoso">
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                        <div class="form-group">
+                            <label class="form-label" for="input-id">ID Anggota / NIM <span style="color: #e11d48;">*</span></label>
+                            <input type="text" id="input-id" class="form-input" required placeholder="Contoh: G354-012">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="input-divisi">Divisi / Kelas <span style="color: #e11d48;">*</span></label>
+                            <select id="input-divisi" class="form-select" required>
+                                <option value="">Pilih Divisi...</option>
+                                <option value="Pengurus Inti">Pengurus Inti</option>
+                                <option value="Humas & Media">Humas & Media</option>
+                                <option value="Acara & Kegiatan">Acara & Kegiatan</option>
+                                <option value="Logistik & Perlengkapan">Logistik & Perlengkapan</option>
+                                <option value="Anggota Umum">Anggota Umum</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Status Kehadiran <span style="color: #e11d48;">*</span></label>
+                        <div class="status-grid">
+                            <label class="status-option">
+                                <input type="radio" name="status" value="Hadir" checked>
+                                <div class="status-box hadir">Hadir</div>
+                            </label>
+                            <label class="status-option">
+                                <input type="radio" name="status" value="Izin">
+                                <div class="status-box izin">Izin</div>
+                            </label>
+                            <label class="status-option">
+                                <input type="radio" name="status" value="Sakit">
+                                <div class="status-box sakit">Sakit</div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="input-catatan">Catatan (Opsional)</label>
+                        <textarea id="input-catatan" class="form-textarea" rows="2" placeholder="Tambahkan keterangan jika perlu..."></textarea>
+                    </div>
+
+                    <div style="display: flex; gap: 0.75rem; padding-top: 0.5rem;">
+                        <button type="button" onclick="resetPesertaFlow()" class="btn btn-secondary">
+                            Kembali
+                        </button>
+                        <button type="submit" class="btn btn-primary" style="flex: 1;">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>Kirim Absensi</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- LANGKAH 3: SELESAI -->
+            <div id="peserta-step-3" class="card hidden fade-in">
+                <div class="card-body" style="text-align: center; padding: 2rem;">
+                    <div style="width: 4rem; height: 4rem; border-radius: 9999px; background-color: #d1fae5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1rem;">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </div>
+                    <h2 style="font-size: 1.5rem; font-weight: 800; color: #0f172a; margin-bottom: 0.25rem;">Absensi Berhasil Dicatat!</h2>
+                    <p style="font-size: 0.875rem; color: #64748b; margin-bottom: 1.5rem;">Terima kasih, data kehadiran Anda telah tersimpan di sistem G354.</p>
+
+                    <div style="max-width: 24rem; margin: 0 auto 1.5rem; background: #f8fafc; border-radius: 1rem; border: 1px solid #e2e8f0; padding: 1rem; text-align: left; font-size: 0.875rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color: #64748b;">Nama</span>
+                            <span style="font-weight: 700; color: #1e293b;" id="res-nama">-</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color: #64748b;">ID / Divisi</span>
+                            <span style="font-weight: 600; color: #1e293b;" id="res-id-divisi">-</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color: #64748b;">Status</span>
+                            <span style="font-weight: 700; color: #059669;" id="res-status">-</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span style="color: #64748b;">Waktu</span>
+                            <span style="font-family: monospace; font-size: 0.75rem; color: #334155;" id="res-waktu">-</span>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="resetPesertaFlow()" class="btn btn-primary">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span>Absen Peserta Berikutnya</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: PANEL ADMIN & QR GENERATOR          -->
+        <!-- ========================================== -->
+        <section id="view-admin" class="hidden fade-in">
+
+            <!-- Kartu Generator QR Code -->
+            <div class="card">
+                <div class="card-body" style="display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center;">
+                    <div style="background: #fff; padding: 0.75rem; border-radius: 1rem; border: 2px solid #e2e8f0; margin: 0 auto;">
+                        <div id="qrcode-display" style="width: 150px; height: 150px; display: flex; align-items: center; justify-content: center;"></div>
+                    </div>
+                    <div style="flex: 1; min-width: 240px;">
+                        <h2 style="font-size: 1.1rem; font-weight: 700; color: #0f172a; margin-bottom: 0.25rem;">QR Code Lokasi Absensi</h2>
+                        <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 0.75rem;">Tampilkan atau cetak QR Code ini agar peserta dapat melakukan scan.</p>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                            <input type="text" id="admin-qr-input" value="G354-HADIR-2026" class="form-input" style="flex: 1; font-family: monospace; min-width: 180px;">
+                            <button type="button" onclick="updateQRCode()" class="btn btn-primary">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                                <span>Perbarui QR</span>
+                            </button>
+                        </div>
+                        <p style="font-size: 0.75rem; color: #94a3b8;">Kode aktif saat ini akan otomatis digunakan sebagai validasi saat peserta memindai kamera.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kartu Rekap Data Absensi -->
+            <div class="card">
+                <div class="card-header" style="justify-content: space-between; flex-wrap: wrap;">
+                    <div>
+                        <h2 style="font-size: 1.1rem; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 0.5rem;">
+                            Rekap Kehadiran
+                            <span id="total-badge" class="badge" style="background: #e0e7ff; color: #4338ca;">0</span>
+                        </h2>
+                        <p style="font-size: 0.75rem; color: #64748b;">Data tersimpan otomatis di browser (LocalStorage).</p>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button type="button" onclick="exportCSV()" class="btn btn-success" style="padding: 0.5rem 0.875rem; font-size: 0.75rem;">
+                            <i class="fa-solid fa-file-csv"></i>
+                            <span>Ekspor CSV</span>
+                        </button>
+                        <button type="button" onclick="openConfirmModal()" class="btn btn-danger" style="padding: 0.5rem 0.875rem; font-size: 0.75rem;">
+                            <i class="fa-solid fa-trash"></i>
+                            <span>Hapus Semua</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Waktu</th>
+                                <th>Nama & ID</th>
+                                <th>Divisi</th>
+                                <th>Status</th>
+                                <th>Catatan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rekap-tbody">
+                            <!-- Diisi oleh script.js -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        &copy; 2026 Organisasi G354 &bull; Sistem Absensi Berbasis Web
+    </footer>
+
+    <!-- File JavaScript Terpisah -->
+    <script src="script.js"></script>
+</body>
+</html>
